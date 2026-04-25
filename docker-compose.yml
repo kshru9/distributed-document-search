@@ -1,0 +1,49 @@
+services:
+  api:
+    build: .
+    container_name: distributed-document-search-api
+    ports:
+      - "3020:3000"
+    environment:
+      - PORT=3000
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - REDIS_URL=redis://redis:6379
+      - ELASTICSEARCH_INDEX_PREFIX=documents
+      - LOG_LEVEL=info
+      - TENANT_RATE_LIMIT_PER_MINUTE=${TENANT_RATE_LIMIT_PER_MINUTE:-100}
+      - DOCUMENT_RATE_LIMIT_PER_MINUTE=${DOCUMENT_RATE_LIMIT_PER_MINUTE:-30}
+      - RATE_LIMIT_WINDOW_SECONDS=${RATE_LIMIT_WINDOW_SECONDS:-60}
+      - HEALTH_CHECK_TIMEOUT_MS=2000
+      - ELASTICSEARCH_REQUEST_TIMEOUT_MS=2000
+      - REDIS_CONNECT_TIMEOUT_MS=2000
+    depends_on:
+      - elasticsearch
+      - redis
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: distributed-document-search-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: distributed-document-search-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+volumes:
+  elasticsearch-data:
+  redis-data:
